@@ -636,6 +636,8 @@ export type UserDTO = {
   departmentId: string | null;
   departmentName: string | null;
   ownedProjectCount: number;
+  /** The super admin (2026-12-01): runs every account; only another super admin may change it. */
+  superAdmin: boolean;
 };
 
 /** The signed-in account: a UserDTO plus what the chrome needs. */

@@ -168,6 +168,7 @@ export function serializeUser(
     departmentId: user.departmentId ?? null,
     departmentName: user.department?.name ?? null,
     ownedProjectCount,
+    superAdmin: user.superAdmin,
   };
 }
 

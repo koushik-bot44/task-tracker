@@ -228,6 +228,11 @@ model User {
   activities         TaskActivity[]
   /// Bumped when a password is set or reset, so older sessions stop working.
   sessionVersion     Int                    @default(0)
+  /// 2026-12-01: the super admin — a CEO-role account (so it sees what the CEO
+  /// sees) that also runs EVERY account: it sets anyone's password, the CEO's
+  /// included, and only another super admin can change, disable or delete it.
+  /// Never granted from the app; scripts/super-admin.ts sets it.
+  superAdmin         Boolean                @default(false)
   personalDepartments PersonalDepartment[]  @relation("PersonalDepartmentOwner")
   personalProjects    PersonalProject[]     @relation("PersonalProjectOwner")
   /// Phase 35: the Routine feature. A PERSON login account backs exactly one Person

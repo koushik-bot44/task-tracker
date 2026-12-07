@@ -156,7 +156,7 @@ export function PeoplePage() {
                       user={u}
                       isHead={u.id === s.hodId}
                       isSelf={u.id === me.id}
-                      canOpen={canAdministerTarget(me.role, u.role)}
+                      canOpen={canAdministerTarget(me, u)}
                       onOpen={() => setPersonId(u.id)}
                     />
                   ))
@@ -178,7 +178,7 @@ export function PeoplePage() {
                     user={u}
                     isHead={false}
                     isSelf={u.id === me.id}
-                    canOpen={canAdministerTarget(me.role, u.role)}
+                    canOpen={canAdministerTarget(me, u)}
                     onOpen={() => setPersonId(u.id)}
                   />
                 ))}
@@ -232,6 +232,7 @@ function PersonRow({
       {ranked && !wearsNoDesignation(user.role) ? (
         <Chip tone="primary">{isHead ? "Head of department" : ROLE_LABEL[user.role]}</Chip>
       ) : null}
+      {user.superAdmin ? <Chip tone="primary">Super admin</Chip> : null}
       {user.status === "PENDING" ? <Chip>Invited</Chip> : null}
       {disabled ? <Chip>Disabled</Chip> : null}
     </>

@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { serializeUser } from "@/lib/serialize";
 import type { UserRole } from "@/lib/types";
 import { HttpError, requireAccountAdmin, route } from "@/lib/session";
-import { assertCanAdministerTarget, assertCanGrantRole, isAdmin, assertCanPlaceInDepartment } from "@/lib/permissions";
+import { assertCanAdministerTarget, assertCanGrantRole, assertCanChangeSignInOf, isAdmin, assertCanPlaceInDepartment } from "@/lib/permissions";
 import { adminAlreadyExists, otherActiveAuthorities, otherAdmins } from "@/lib/account-guards";
 import { isManagerRole } from "@/lib/roles";
 import { isEmailShaped, normalizeEmail, takenEmails } from "@/lib/user-emails";
@@ -59,10 +59,12 @@ export const PATCH = route(async (req: Request, { params }: Params) => {
   // Your own password is changed from Account, proving the old one: a reset here
   // signed you out before you ever saw the new one (2026-09-11).
   if (reset && target.id === actor.id) throw new HttpError(403, "Change your own password from Account.");
+  if (reset) assertCanChangeSignInOf(actor, target, "password");
   // A new sign-in address (owner, 2026-09-10): well-formed, and nobody else's, main or extra.
   const nextEmail = email === undefined ? undefined : normalizeEmail(email);
   if (nextEmail !== undefined) {
     if (!isEmailShaped(nextEmail)) return NextResponse.json({ error: "That email doesn't look right." }, { status: 400 });
+    if (nextEmail !== target.email) assertCanChangeSignInOf(actor, target, "sign-in email");
     if (nextEmail !== target.email && (await takenEmails([nextEmail], target.id)).length > 0) {
       return NextResponse.json({ error: "That email already belongs to someone else." }, { status: 409 });
     }

@@ -140,7 +140,21 @@ export function assertCanGrantRole(actor: { role: Role }, newRole: Role) {
 }
 
 /**
+ * Who may change how a CEO-role account signs in — its password (set by hand or
+ * reset) or its sign-in email? The account itself (from Account) or a super
+ * admin. Before 2026-12-01 a second CEO-role account could "Reset password" on
+ * the CEO although "Set a password" refused it, or move the CEO's email to its
+ * own inbox and use Forgot password: one rule now closes every door.
+ */
+export function assertCanChangeSignInOf(actor: { id: string; superAdmin: boolean }, target: { id: string; role: Role }, what: "password" | "sign-in email") {
+  if (target.role === "FOUNDER" && actor.id !== target.id && !actor.superAdmin) {
+    throw new HttpError(403, `Only the CEO can change the CEO's ${what}.`);
+  }
+}
+
+/**
  * Who may disable/enable, reset, re-role, place or delete a GIVEN account.
+ * A super admin may do all of it to anyone; only a super admin to a super admin.
  * Only an ADMIN may touch the ADMIN account; only the FOUNDER the FOUNDER
  * account; chain actors administer strictly lower ranks; the admin keeps
  * manager-and-below. Work model: a head or manager reaches only the people
@@ -148,8 +162,8 @@ export function assertCanGrantRole(actor: { role: Role }, newRole: Role) {
  * a password in Operations — and nobody administers a Well Being PERSON here.
  */
 export async function assertCanAdministerTarget(
-  actor: { id: string; role: Role; departmentId?: string | null },
-  target: { id: string; role: Role; departmentId?: string | null },
+  actor: { id: string; role: Role; departmentId?: string | null; superAdmin: boolean },
+  target: { id: string; role: Role; departmentId?: string | null; superAdmin: boolean },
 ): Promise<void> {
   if (!canAdministerAccountsRole(actor.role)) {
     throw new HttpError(403, "You don't have permission to manage accounts");
@@ -157,6 +171,11 @@ export async function assertCanAdministerTarget(
   if (target.role === "PERSON") {
     throw new HttpError(403, "A person account is managed from Well Being.");
   }
+  // The super admin (2026-12-01) runs every account and answers only to another super admin.
+  if (target.superAdmin && !actor.superAdmin) {
+    throw new HttpError(403, "Only a super admin can change this account.");
+  }
+  if (actor.superAdmin) return;
   if (actor.role === "HOD" || actor.role === "MANAGER") {
     const headed = actor.role === "HOD" ? await prisma.department.findMany({ where: { hodId: actor.id }, select: { id: true } }) : [];
     const mine = new Set<string>([...(actor.departmentId ? [actor.departmentId] : []), ...headed.map((d) => d.id)]);

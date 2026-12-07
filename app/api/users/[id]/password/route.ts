@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { hashPassword } from "@/lib/password";
-import { assertCanAdministerTarget } from "@/lib/permissions";
+import { assertCanAdministerTarget, assertCanChangeSignInOf } from "@/lib/permissions";
 import { prisma } from "@/lib/prisma";
-import { HttpError, requireAccountAdmin, route } from "@/lib/session";
+import { requireAccountAdmin, route } from "@/lib/session";
 import { parseBody } from "@/lib/validation";
 
 export const runtime = "nodejs";
@@ -17,7 +17,7 @@ const bodySchema = z.object({ password: z.string().min(6, "At least 6 characters
  * Set a person's password by hand (owner, 2026-09-08): a manager or above
  * types it and hands it over personally — for a stuck invite, or someone who
  * forgot theirs. Activates a pending account and kills the old invite link.
- * Nobody sets the CEO's password but the CEO.
+ * Nobody sets the CEO's password but the CEO, or a super admin.
  */
 export const POST = route(async (req: Request, { params }: Params) => {
   const actor = await requireAccountAdmin();
@@ -27,9 +27,7 @@ export const POST = route(async (req: Request, { params }: Params) => {
   const target = await prisma.user.findUnique({ where: { id: params.id } });
   if (!target) return NextResponse.json({ error: "User not found" }, { status: 404 });
   await assertCanAdministerTarget(actor, target);
-  if (target.role === "FOUNDER" && actor.id !== target.id) {
-    throw new HttpError(403, "Only the CEO can change the CEO's password.");
-  }
+  assertCanChangeSignInOf(actor, target, "password");
 
   const passwordHash = await hashPassword(parsed.data.password);
   await prisma.$transaction([

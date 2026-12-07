@@ -31,14 +31,24 @@ export function rolesOfferedTo(actor: UserRole | null | undefined): UserRole[] {
   return ASSIGNABLE_ROLES.filter((r) => ROLE_RANK[r] <= ceiling);
 }
 
+type AccountRef = { role: UserRole; superAdmin: boolean };
+
 /** Mirror of assertCanAdministerTarget — may this actor open this person's controls? */
-export function canAdministerTarget(actor: UserRole | null | undefined, target: UserRole): boolean {
-  if (!actor || !canAdministerAccountsRole(actor)) return false;
-  if (target === "PERSON") return false;
-  if (target === "ADMIN") return isAdminRole(actor);
-  if (target === "FOUNDER") return actor === "FOUNDER";
-  if (isAdminRole(actor)) return ROLE_RANK[target] <= ROLE_RANK.MANAGER;
-  return ROLE_RANK[target] < ROLE_RANK[actor];
+export function canAdministerTarget(actor: AccountRef | null | undefined, target: AccountRef): boolean {
+  if (!actor || !canAdministerAccountsRole(actor.role)) return false;
+  if (target.role === "PERSON") return false;
+  // The super admin runs every account; only another super admin runs theirs (2026-12-01).
+  if (target.superAdmin && !actor.superAdmin) return false;
+  if (actor.superAdmin) return true;
+  if (target.role === "ADMIN") return isAdminRole(actor.role);
+  if (target.role === "FOUNDER") return actor.role === "FOUNDER";
+  if (isAdminRole(actor.role)) return ROLE_RANK[target.role] <= ROLE_RANK.MANAGER;
+  return ROLE_RANK[target.role] < ROLE_RANK[actor.role];
+}
+
+/** Mirror of assertCanChangeSignInOf: how a CEO-role account signs in is its own business, or a super admin's. */
+export function canChangeSignInOf(actor: { id: string; superAdmin: boolean }, target: { id: string; role: UserRole }): boolean {
+  return target.id !== actor.id && (target.role !== "FOUNDER" || actor.superAdmin);
 }
 
 const PHONE = /^\+[1-9]\d{6,14}$/;
@@ -64,7 +74,7 @@ export function PersonSheet({
       open={Boolean(user)}
       onClose={onClose}
       title={user?.name ?? ""}
-      subtitle={user ? [wearsNoDesignation(user.role) ? null : ROLE_LABEL[user.role], user.departmentName].filter(Boolean).join(" · ") || undefined : undefined}
+      subtitle={user ? [user.superAdmin ? "Super admin" : wearsNoDesignation(user.role) ? null : ROLE_LABEL[user.role], user.departmentName].filter(Boolean).join(" · ") || undefined : undefined}
     >
       {user ? <PersonBody user={user} me={me} departments={departments} onClose={onClose} /> : null}
     </Sheet>
@@ -297,7 +307,7 @@ function PersonBody({ user, me, departments, onClose }: { user: UserDTO; me: Use
         {!trimmedName ? <p className="mt-1 text-micro text-danger-ink">A name can&apos;t be empty.</p> : null}
       </div>
 
-      {isSelf ? null : (
+      {!canChangeSignInOf(me, user) ? null : (
         <div>
           <label htmlFor={`email-${user.id}`} className="mb-1.5 block text-micro font-medium text-muted">
             Email
@@ -396,7 +406,7 @@ function PersonBody({ user, me, departments, onClose }: { user: UserDTO; me: Use
       </div>
 
       <div className="space-y-2 pt-1">
-        {isSelf || user.role === "FOUNDER" ? null : newPassword === null ? (
+        {!canChangeSignInOf(me, user) ? null : newPassword === null ? (
           <Button full variant="secondary" onClick={() => setNewPassword("")}>
             Set a password
           </Button>
@@ -438,8 +448,9 @@ function PersonBody({ user, me, departments, onClose }: { user: UserDTO; me: Use
           </>
         ) : (
           <>
-            {/* Your own password is changed from Account, never reset here (2026-09-11). */}
-            {isSelf ? null : (
+            {/* Your own password is changed from Account, never reset here (2026-09-11);
+                a CEO-role account's only by a super admin (2026-12-01). */}
+            {!canChangeSignInOf(me, user) ? null : (
               <Button full variant="secondary" onClick={reset} disabled={busy} loading={action === "reset"}>
                 Reset password
               </Button>
