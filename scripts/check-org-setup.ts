@@ -159,7 +159,7 @@ async function journey(ceo: string, ceoId: string, dept: (name: string) => strin
 
   /* ---- People → Invite: six at once ---- */
   try {
-    await page.goto(`${BASE}/people`);
+    await page.goto(`${BASE}/people?view=people`);
     await page.getByRole("button", { name: "Invite", exact: true }).click({ timeout: 90000 });
     const sheet = page.getByRole("dialog", { name: "Invite people" });
     record("People → Invite opens Invite people", await opened(sheet));
@@ -244,10 +244,11 @@ async function journey(ceo: string, ceoId: string, dept: (name: string) => strin
 
   /* ---- A team ---- */
   try {
+    // Teams are made on People → Teams (2026-12-01): + Team, then the department.
     await page.goto(`${BASE}/people`);
-    const ops = page.getByRole("region", { name: "Operations", exact: true });
-    await ops.getByRole("button", { name: "Team", exact: true }).click({ timeout: 60000 });
+    await page.getByRole("button", { name: "Team", exact: true }).click({ timeout: 60000 });
     const teamSheet = page.getByRole("dialog", { name: "New team" });
+    await teamSheet.getByLabel("Department", { exact: true }).selectOption({ label: "Operations" });
     await teamSheet.getByLabel("Team name", { exact: true }).fill("ORG Support");
     await teamSheet.getByLabel("Lead", { exact: true }).selectOption({ label: "Rig Lead" });
     await teamSheet.getByRole("checkbox", { name: "Rig Member", exact: true }).check();
@@ -518,7 +519,7 @@ async function journey(ceo: string, ceoId: string, dept: (name: string) => strin
     const width = await phone.page.evaluate(() => document.documentElement.scrollWidth);
     record(`on a phone ${path} fits the screen`, width <= 390, `${width}px`);
   }
-  await phone.page.goto(`${BASE}/people`);
+  await phone.page.goto(`${BASE}/people?view=people`);
   await phone.page.getByRole("button", { name: "Invite", exact: true }).click({ timeout: 60000 }).catch(() => undefined);
   const box = await phone.page.getByRole("dialog", { name: "Invite people" }).boundingBox({ timeout: 15000 }).catch(() => null);
   record("…and so does Invite people", Boolean(box && box.x >= 0 && box.x + box.width <= 391), box ? `x ${Math.round(box.x)}, width ${Math.round(box.width)}` : "not open");

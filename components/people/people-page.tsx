@@ -2,23 +2,25 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { Plus, Search } from "lucide-react";
+import { usePathname, useSearchParams } from "next/navigation";
 import { Fragment, useMemo, useState } from "react";
 import { InviteSheet } from "@/components/people/invite-sheet";
 import { PersonSheet, canAdministerTarget } from "@/components/people/person-sheet";
 import { ResetRequestQueue } from "@/components/people/reset-requests";
-import { TeamsSection } from "@/components/people/teams-section";
+import { TeamsView } from "@/components/people/teams-view";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { EmptyState, ErrorState } from "@/components/ui/empty-state";
 import { Face } from "@/components/ui/face";
+import { Segmented } from "@/components/ui/segmented";
 import { inputClass } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { apiGet } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { departmentsKey } from "@/lib/hooks/use-departments";
 import { useMe, useUsers } from "@/lib/hooks/use-users";
-import { ROLE_RANK, canAdministerAccountsRole, canSeeUserListRole, isAdminRole, isExecutiveRole, isLeadOrAboveRole, wearsNoDesignation } from "@/lib/roles";
+import { ROLE_RANK, canAdministerAccountsRole, canSeeUserListRole, isAdminRole, isLeadOrAboveRole, wearsNoDesignation } from "@/lib/roles";
 import { DepartmentMark } from "@/components/ui/department-mark";
 import { ROLE_LABEL, type DepartmentDTO, type UserDTO } from "@/lib/types";
 
@@ -44,6 +46,16 @@ export function PeoplePage() {
     queryFn: () => apiGet<DepartmentDTO[]>("/api/departments"),
     enabled: Boolean(me) && canSee && !isAdminActor,
   });
+
+  // People opens on Teams (2026-12-01): everyone, seen team by team; the department
+  // list is one tap away for invites and accounts. The admin runs accounts, not
+  // teams, so the switch is not theirs. The address changes in place — no server
+  // round trip, so a tap answers at once (Next keeps useSearchParams in step).
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const canSeeTeams = !isAdminActor;
+  const view: "people" | "teams" = canSeeTeams && params.get("view") !== "people" ? "teams" : "people";
+  const setView = (next: "people" | "teams") => window.history.replaceState(null, "", next === "people" ? `${pathname}?view=people` : pathname);
 
   const [query, setQuery] = useState("");
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -110,6 +122,29 @@ export function PeoplePage() {
 
   return (
     <div className="mx-auto w-full max-w-content px-4 pb-8 pt-4">
+      {canSeeTeams ? (
+        <Segmented
+          label="People or teams"
+          value={view}
+          onChange={setView}
+          options={[
+            { value: "teams", label: "Teams" },
+            { value: "people", label: "People" },
+          ]}
+          className="mb-3"
+        />
+      ) : null}
+
+      {view === "teams" && me ? (
+        <TeamsView
+          me={me}
+          users={(users ?? []).filter((u) => u.role !== "PERSON" && u.role !== "ADMIN")}
+          departments={departments ?? []}
+          canOpenPerson={(u) => canAdmin && canAdministerTarget(me, u)}
+          onOpenPerson={setPersonId}
+        />
+      ) : (
+      <>
       <div className="flex items-center gap-2">
         <label className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted" strokeWidth={2} aria-hidden />
@@ -162,9 +197,6 @@ export function PeoplePage() {
                   ))
                 )}
               </Card>
-              {s.id !== "company" && !isAdminActor ? (
-                <TeamsSection departmentId={s.id} people={s.people} canShape={isExecutiveRole(me.role) || (me.role === "HOD" && s.hodId === me.id)} />
-              ) : null}
             </section>
           ))}
 
@@ -189,6 +221,8 @@ export function PeoplePage() {
           {shown === 0 ? <EmptyState title={q ? "Nobody matches that name" : "Nobody here yet"} body={q ? undefined : "Invite someone to get started."} /> : null}
 
         </div>
+      )}
+      </>
       )}
 
       {me && canAdmin ? (

@@ -221,6 +221,8 @@ export type AssignmentGroupDTO = {
   description: string;
   departmentId: string;
   departmentName: string;
+  departmentHeadId: string | null;
+  departmentHeadName: string | null;
   leadId: string | null;
   leadName: string | null;
   active: boolean;

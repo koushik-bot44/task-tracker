@@ -118,7 +118,7 @@ async function main() {
     check(person.who, "departments listed", expectedDepts.join(","), [...seenDepts].sort().join(","), JSON.stringify([...seenDepts].sort()) === JSON.stringify(expectedDepts), `${person.who}-departments.png`);
 
     /* People. */
-    await visit(page, "/people", `${person.who}-people`);
+    await visit(page, "/people?view=people", `${person.who}-people`);
     const sections = await page.locator("main section[aria-label]").evaluateAll((els) =>
       els.map((e) => ({ label: e.getAttribute("aria-label") ?? "", empty: /Nobody is in/.test(e.textContent ?? "") })),
     );

@@ -182,7 +182,7 @@ async function main() {
   await page.keyboard.press("Escape");
 
   /* ---- People: a name, changed twice ---- */
-  await page.goto(`${BASE}/people`);
+  await page.goto(`${BASE}/people?view=people`);
   try {
     await page.getByText("PPL Screen One", { exact: true }).first().click({ timeout: 60000 });
     const personSheet = page.getByRole("dialog").filter({ has: page.getByRole("button", { name: "Save name" }) });
@@ -211,7 +211,7 @@ async function main() {
 
   /* ---- People: invite one and send the link; a fresh link for someone who hasn't joined ---- */
   try {
-    await page.goto(`${BASE}/people`);
+    await page.goto(`${BASE}/people?view=people`);
     await page.getByRole("button", { name: /^Invite/ }).first().click({ timeout: 60000 });
     // People → Invite takes several people now, each with a position or none (2026-09-11); one is enough here.
     const inviteSheet = page.getByRole("dialog", { name: "Invite people" });

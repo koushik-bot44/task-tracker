@@ -11,7 +11,7 @@ import type { Actor, Scope } from "@/lib/work/access";
 
 const OPEN: WorkState[] = ["NEW", "ASSIGNED", "IN_PROGRESS", "WAITING", "ESCALATED", "REOPENED"];
 export const GROUP_INCLUDE = {
-  department: { select: { name: true } },
+  department: { select: { name: true, hod: { select: { id: true, name: true } } } },
   lead: { select: { id: true, name: true } },
   members: { orderBy: { createdAt: "asc" as const }, select: { user: { select: { id: true, name: true, role: true, disabledAt: true, status: true } } } },
   _count: { select: { tasks: { where: { deletedAt: null, isPrivate: false, parentId: null, state: { in: OPEN } } } } },
@@ -25,6 +25,10 @@ export function serializeGroup(g: GroupRow): AssignmentGroupDTO {
     description: g.description,
     departmentId: g.departmentId,
     departmentName: g.department.name,
+    // Read with the team (2026-12-01): a lead's department list holds only their own
+    // departments, so a chart built from it said "no head" where there is one.
+    departmentHeadId: g.department.hod?.id ?? null,
+    departmentHeadName: g.department.hod?.name ?? null,
     leadId: g.leadId,
     leadName: g.lead?.name ?? null,
     active: g.active,

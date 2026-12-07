@@ -106,12 +106,12 @@ async function checks() {
   await page.click('button[type="submit"]');
   await page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 25000 });
 
+  // Teams are made on People → Teams (2026-12-01): + Team, then the department.
   await page.goto(`${BASE}/people`, { waitUntil: "domcontentloaded" });
-  const section = page.getByRole("region", { name: `INV Department ${RUN}` });
-  await section.waitFor({ timeout: 20000 });
-  await section.getByRole("button", { name: "Team", exact: true }).click();
+  await page.getByRole("button", { name: "Team", exact: true }).click({ timeout: 20000 });
   const teamSheet = page.getByRole("dialog", { name: "New team" });
   await teamSheet.waitFor({ timeout: 10000 });
+  await teamSheet.getByLabel("Department", { exact: true }).selectOption({ label: `INV Department ${RUN}` });
   const leadOptions = await teamSheet.getByLabel("Lead").locator("option").allTextContents();
   record("+ Team: the invited person can lead it, marked (invited)", leadOptions.map((o) => o.trim()).includes(label), leadOptions.join(" | "));
   const memberRows = (await teamSheet.locator("li label").allTextContents()).map((t) => t.trim());
